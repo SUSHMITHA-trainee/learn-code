@@ -9,7 +9,6 @@ import java.util.Comparator;
 import java.util.List;
 
 import org.springframework.beans.factory.annotation.Value;
-import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -103,8 +102,7 @@ public class CommuteService {
                 ? Domain.RequestStatus.PENDING
                 : Domain.RequestStatus.WAITING_LIST;
 
-        RideRequest request = new RideRequest(
-                rideId, passengerId, seats, status);
+        RideRequest request = new RideRequest(rideId, passengerId, seats, status);
 
         return requests.save(request);
     }
@@ -112,7 +110,6 @@ public class CommuteService {
     public RideRequest acceptRequest(Long requestId, Long riderId) {
 
         RideRequest request = getRequest(requestId);
-
         Ride ride = getRide(request.getRideId());
 
         if (!ride.getRiderId().equals(riderId)) {
@@ -126,7 +123,8 @@ public class CommuteService {
 
         ride.reserve(request.getSeatsRequested());
 
-        LocalDateTime deadline = LocalDateTime.now().plusMinutes(confirmationWindowMinutes);
+        LocalDateTime deadline = LocalDateTime.now()
+                .plusMinutes(confirmationWindowMinutes);
 
         request.accept(deadline);
 
@@ -190,7 +188,6 @@ public class CommuteService {
         }
 
         requests.save(request);
-
         promoteWaitingList(ride);
 
         return request;
@@ -229,29 +226,6 @@ public class CommuteService {
 
         ride.complete();
         return rides.save(ride);
-    }
-
-    @Scheduled(fixedDelay = 30000)
-    public void expireStaleConfirmations() {
-
-        LocalDateTime now = LocalDateTime.now();
-
-        List<RideRequest> allRequests = requests.findAll();
-
-        for (RideRequest request : allRequests) {
-
-            if (request.expire(now) && request.releaseOnce()) {
-
-                Ride ride = getRide(request.getRideId());
-
-                ride.release(request.getSeatsRequested());
-
-                rides.save(ride);
-                requests.save(request);
-
-                promoteWaitingList(ride);
-            }
-        }
     }
 
     private void promoteWaitingList(Ride ride) {
